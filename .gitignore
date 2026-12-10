@@ -1,4 +1,3 @@
-/rom
 *.h86
 *.lst
 *.sym
@@ -9,6 +8,5 @@
 /stm-basic.imd
 /msbasic.stm
 __pycache__/
-/rom/
 .DS_Store
 .*.swp

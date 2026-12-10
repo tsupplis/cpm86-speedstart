@@ -62,9 +62,9 @@ make clean           # remove generated outputs
 
 Use **`stm-basic.imd`** in PCE. The launcher requires `pce-ibmpc` and
 `ibm-xt-1982-11-08.rom`, `ibm-basic-1.10.rom`, `ibmpc-pcex.rom`.
-Set `PCE_ROM_DIR=/path/to/roms ./stm`; for tests, use
-`make check-live ROM_DIR=/path/to/roms`. Defaults: local `rom/`, then
-`$HOME/.local.darwin/emulators/share/pce/ibmpc`. F12 is PCE's escape key.
+The launcher and live check use the ROMs in this project's `rom/` directory.
+To override it, use `PCE_ROM_DIR=/path/to/roms ./stm` or
+`make check-live ROM_DIR=/path/to/roms`. F12 is PCE's escape key.
 
 ## Layout
 

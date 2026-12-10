@@ -11,11 +11,7 @@ command -v "$pce" >/dev/null 2>&1 || {
     echo "PCE not found: $pce" >&2
     exit 1
 }
-# Prefer an explicit override, then local ROMs, then the installed macOS set.
 rom_dir=${PCE_ROM_DIR:-"$project_dir/rom"}
-if [ -z "${PCE_ROM_DIR:-}" ] && [ ! -d "$rom_dir" ]; then
-    rom_dir="$HOME/.local.darwin/emulators/share/pce/ibmpc"
-fi
 for rom in ibm-xt-1982-11-08.rom ibm-basic-1.10.rom ibmpc-pcex.rom; do
     if [ ! -f "$rom_dir/$rom" ]; then
         echo "Missing ROM: $rom_dir/$rom" >&2

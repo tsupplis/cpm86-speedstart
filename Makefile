@@ -1,5 +1,5 @@
 PYTHON ?= python3
-ROM_DIR ?= $(HOME)/.local.darwin/emulators/share/pce/ibmpc
+ROM_DIR ?= rom
 
 .PHONY: all kernel check check-live run clean stm-basic.img stm-basic.imd
 all: kernel
