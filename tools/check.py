@@ -34,7 +34,7 @@ def check():
     boot = bytearray((BASE/'boot-sector.bin').read_bytes())
     boot[0x40:0x66] = b'This is a SpeedStart BASIC data disk. '
     loader = bytearray((BASE/'track0-sector9.bin').read_bytes())
-    loader[0xbb:0xd1] = b'Loading DR BASIC...  \0'
+    loader[0xbb:0xd1] = b'Loading DR BASIC...\0\0\0'
     assert image[:512] == boot == (k/'basic-boot.bin').read_bytes()
     assert image[4096:4608] == loader == (k/'basic-loader.bin').read_bytes()
     fs = filesystem(image)

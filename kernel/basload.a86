@@ -1,5 +1,5 @@
 ; BASLOAD.A86 - BASIC wording for the existing second-stage loading message.
-; Exactly 21 characters plus NUL; all following data and addresses stay fixed.
+; NUL-terminate the message, then pad the 22-byte overlay to keep addresses fixed.
 
 ;-----------------------------------------------------------------------------
 ; DATA ONLY: fixed-width loader-message overlay; no instructions.
@@ -7,5 +7,5 @@
         cseg
         org     78bbh
 loading_message:
-        db      'Loading DR BASIC...  ',0
+        db      'Loading DR BASIC...',0,0,0
         end

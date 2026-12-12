@@ -54,6 +54,8 @@ def run(rom):
         if result.returncode or b'unknown key:' in result.stdout+result.stderr:
             raise RuntimeError((result.stdout+result.stderr).decode(errors='replace')[-2500:])
         frames={n:screen((folder/(n+'.bin')).read_bytes()) for n in ('start','arithmetic','loaded')}
+        if 'Loading DR BASIC........' not in frames['start'].splitlines():
+            raise AssertionError('unexpected loading message:\n'+frames['start'])
         if not any(line.split() == ['Personal', 'Basic', 'Version', '1.2N'] for line in frames['start'].splitlines()):
             raise AssertionError('BASIC did not boot:\n'+frames['start'])
         if '42' not in [line.strip() for line in frames['arithmetic'].splitlines()]:
