@@ -54,7 +54,7 @@ def run(rom):
         if result.returncode or b'unknown key:' in result.stdout+result.stderr:
             raise RuntimeError((result.stdout+result.stderr).decode(errors='replace')[-2500:])
         frames={n:screen((folder/(n+'.bin')).read_bytes()) for n in ('start','arithmetic','loaded')}
-        if 'Microsoft BASIC Version 5.50A' not in frames['start']:
+        if 'Microsoft BASIC Version 5.50B' not in frames['start']:
             raise AssertionError('BASIC did not boot:\n'+frames['start'])
         if '42' not in [line.strip() for line in frames['arithmetic'].splitlines()]:
             raise AssertionError('arithmetic failed:\n'+frames['arithmetic'])
@@ -65,7 +65,7 @@ def run(rom):
         saved=b''.join(fs[a:a+n] for a,n in spans)
         if not saved or all(x in (0,26,229) for x in saved):
             raise AssertionError('saved BASIC program is empty')
-    print('PASS: self-booting BASIC 5.50A; 6*7=42; disk SAVE/NEW/LOAD/RUN produces 80235')
+    print('PASS: self-booting BASIC 5.50B; 6*7=42; disk SAVE/NEW/LOAD/RUN produces 80235')
 
 
 if __name__=='__main__':

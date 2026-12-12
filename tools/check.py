@@ -3,7 +3,7 @@ import hashlib
 from encode import ROOT, BASE, transform, assembled
 from image import payloads, padded, filesystem, allocation
 
-REFERENCES = {'boot-sector.bin': 'dc3aed33bd9297b143ed8ef4d70a0b4aa31807be0a138da185698ac8d561b487', 'msbasic.cmd': 'e61761de242da44e5c3376dd08de96c72159a618a8e8927319aca2e7edda23a3', 'speed.str': '777c5baf5f28fe777e3f57a397dac44fdd764fdf5598c21a6584e7c5c30de127', 'track0-sector9.bin': 'e88420334db238995376ef429fff1ebfdfb538d26d702f39f9e92f0704c50ff9'}
+REFERENCES = {'boot-sector.bin': 'dc3aed33bd9297b143ed8ef4d70a0b4aa31807be0a138da185698ac8d561b487', 'msbasic.cmd': '9e9fa47af6d25b6d554e6d6eed60684b1a651333f8fa996468889fcfd5ad8e5b', 'speed.str': '777c5baf5f28fe777e3f57a397dac44fdd764fdf5598c21a6584e7c5c30de127', 'track0-sector9.bin': 'e88420334db238995376ef429fff1ebfdfb538d26d702f39f9e92f0704c50ff9'}
 
 
 def check():

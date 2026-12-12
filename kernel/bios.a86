@@ -32,11 +32,12 @@ bdos_message            equ     024d2h
 bdos_columns            equ     024e0h
 
 ; Scratch buffers beyond the loaded image, addressed in the BIOS segment.
+track_cache_base        equ     03757h
+directory_buffer        equ     track_cache_base+4096
+ram_alloc_map           equ     directory_buffer+128
+disk_work_area          equ     ram_alloc_map+36
 config_buffer           equ     03f80h
 label_buffer            equ     04180h
-directory_buffer        equ     04757h
-ram_alloc_map           equ     047d7h
-disk_work_area          equ     047fbh
 cfg_key_buffer          equ     config_buffer+010h
 cfg_fidds_kb            equ     config_buffer+030h
 cfg_sound               equ     config_buffer+040h
@@ -1912,32 +1913,27 @@ key_buffer            db      0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 scan_codes            db      053h,052h,051h,050h,04fh,04dh,04bh,049h,048h,047h,044h,043h,042h,041h,040h,03fh
         db      03eh,03dh,03ch,03bh
 
-; Programmable key strings, indexed by scan_codes in reverse order.
-key_strings           db      'DIR A:',0dh,0,'........'
-        db      '....DIR B:',0dh,0,'....'
-        db      '........STAT',0dh,0,'..'
-        db      '............STAT'
-        db      ' ',0,'..............'
-        db      'STAT A:*.*',0dh,0,'....'
-        db      '....STAT B:*.*',0dh,0
-        db      '........ASSIGN',0dh,0
-        db      '............CONF'
-        db      'IG',0dh,0,'............'
-        db      'DSKMAINT',0dh,0,'......'
-        db      '....FUNCTION',0dh,0,'..'
-        db      '........',01bh,'H',0,'.....'
-        db      '............',01bh,'A',0,'.'
-        db      '................'
-        db      01bh,'I',0,'.............'
-        db      '....',01bh,'D',0,'.........'
-        db      '........',01bh,'C',0,'.....'
-        db      '............',01ah,0,'..'
-        db      '................'
-        db      01bh,'B',0,'.............'
-        db      '....',0ah,0,'..........'
-        db      '........',01bh,'L',0,'.....'
-        db      '............',07fh,0,'..'
-        db      '................'
+; Each fixed-size entry corresponds to a scan code, starting with F1.
+key_strings           db      'DIR A:',13,0,'............'
+                      db      'DIR B:',13,0,'............'
+                      db      'STAT',13,0,'..............'
+                      db      'STAT ',0,'..............'
+                      db      'STAT A:*.*',13,0,'........'
+                      db      'STAT B:*.*',13,0,'........'
+                      db      'ASSIGN',13,0,'............'
+                      db      'CONFIG',13,0,'............'
+                      db      'DSKMAINT',13,0,'..........'
+                      db      'FUNCTION',13,0,'..........'
+                      db      27,'H',0,'.................'
+                      db      27,'A',0,'.................'
+                      db      27,'I',0,'.................'
+                      db      27,'D',0,'.................'
+                      db      27,'C',0,'.................'
+                      db      26,0,'..................'
+                      db      27,'B',0,'.................'
+                      db      10,0,'..................'
+                      db      27,'L',0,'.................'
+                      db      127,0,'..................'
 
 console_handler       dw      offset console_char
 
@@ -1960,47 +1956,47 @@ escape_codes          db      'HABCDIjkYEJloKLM'
         db      'Nabcdefghmnpqstr'
         db      'uvwxy/:10'
 
-escape_handlers       dw      offset cursor_home
-        dw      offset cursor_up
-        dw      offset cursor_down
-        dw      offset cursor_right
-        dw      offset cursor_left
-        dw      offset reverse_index
-        dw      offset save_cursor
-        dw      offset restore_cursor
-        dw      offset begin_position
-        dw      offset clear_screen
-        dw      offset erase_to_end_screen
-        dw      offset erase_line
-        dw      offset erase_to_left
-        dw      offset erase_to_right
-        dw      offset insert_line
-        dw      offset delete_line
-        dw      offset delete_character
-        dw      offset begin_video_mode
-        dw      offset begin_foreground
-        dw      offset begin_background
-        dw      offset assign_con_input
-        dw      offset assign_con_output
-        dw      offset assign_aux_input
-        dw      offset assign_aux_output
-        dw      offset assign_list
-        dw      offset cursor_enable
-        dw      offset cursor_disable
-        dw      offset reverse_video
-        dw      offset normal_video
-        dw      offset blink_on
-        dw      offset blink_off
-        dw      offset highlight_on
-        dw      offset highlight_off
-        dw      offset wrap_on
-        dw      offset wrap_off
-        dw      offset color_mode
-        dw      offset mono_mode
-        dw      offset begin_palette
-        dw      offset begin_key_program
-        dw      offset status_line_on
-        dw      offset status_line_off
+escape_handlers       dw      offset cursor_home    ; ESC H
+        dw      offset cursor_up    ; ESC A
+        dw      offset cursor_down    ; ESC B
+        dw      offset cursor_right    ; ESC C
+        dw      offset cursor_left    ; ESC D
+        dw      offset reverse_index    ; ESC I
+        dw      offset save_cursor    ; ESC j
+        dw      offset restore_cursor    ; ESC k
+        dw      offset begin_position    ; ESC Y
+        dw      offset clear_screen    ; ESC E
+        dw      offset erase_to_end_screen    ; ESC J
+        dw      offset erase_line    ; ESC l
+        dw      offset erase_to_left    ; ESC o
+        dw      offset erase_to_right    ; ESC K
+        dw      offset insert_line    ; ESC L
+        dw      offset delete_line    ; ESC M
+        dw      offset delete_character    ; ESC N
+        dw      offset begin_video_mode    ; ESC a
+        dw      offset begin_foreground    ; ESC b
+        dw      offset begin_background    ; ESC c
+        dw      offset assign_con_input    ; ESC d
+        dw      offset assign_con_output    ; ESC e
+        dw      offset assign_aux_input    ; ESC f
+        dw      offset assign_aux_output    ; ESC g
+        dw      offset assign_list    ; ESC h
+        dw      offset cursor_enable    ; ESC m
+        dw      offset cursor_disable    ; ESC n
+        dw      offset reverse_video    ; ESC p
+        dw      offset normal_video    ; ESC q
+        dw      offset blink_on    ; ESC s
+        dw      offset blink_off    ; ESC t
+        dw      offset highlight_on    ; ESC r
+        dw      offset highlight_off    ; ESC u
+        dw      offset wrap_on    ; ESC v
+        dw      offset wrap_off    ; ESC w
+        dw      offset color_mode    ; ESC x
+        dw      offset mono_mode    ; ESC y
+        dw      offset begin_palette    ; ESC /
+        dw      offset begin_key_program    ; ESC :
+        dw      offset status_line_on    ; ESC 1
+        dw      offset status_line_off    ; ESC 0
         db      0dbh
 
 memory_regions        db      1
@@ -2101,12 +2097,11 @@ status_shadow         db      0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
         db      0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
         db      0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 
-month_names           db      'JanFebMarAprMayJ'
-        db      'unJulAugSepOctNo'
-        db      'vDec'
+month_names           db      'JanFebMarAprMayJunJulAugSepOctNovDec'
 
-month_limits          db      '2392231323132323'
-        db      '13231323',0ah,0,'P',0,0,0,0,0
+; One-based month indexes compare the next day against these reversed ASCII pairs.
+month_limits          db      '23','92','23','13','23','13','23','23','13','23','13','23'
+                      db      0ah,0,050h,0,0,0,0,0
         db      0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
         db      0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
         db      0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
@@ -2115,19 +2110,18 @@ month_limits          db      '2392231323132323'
 
 sound_enabled         db      0ffh
 
-bell_notes            db      4,0,074h,4,0,0,2,0,074h,4,0,0
+bell_notes            dw      4,1140,0,2,1140,0
 
-divide_notes          db      0ch,0,0e8h,8,4,0,0ach,6,4,0,0e8h,8,4,0,0ach,6
-        db      0ah,0,04ch,5,0ch,0,0ach,6,0,0
+divide_notes          dw      12,2280,4,1708,4,2280,4,1708,10,1356,12,1708,0
 
-interrupt_notes       db      6,0,0e8h,8,6,0,012h,7,6,0,0e8h,8,6,0,0f2h,5
-        db      6,0,0e8h,8,6,0,074h,4,0,0
+interrupt_notes       dw      6,2280,6,1810,6,2280,6,1522,6,2280,6,1140,0
 
 com1_settings         db      043h
 
 com2_settings         db      043h
 
-serial_ports_ptr      db      0,0,040h,0,0dbh
+serial_ports_ptr      dw      0,bda_segment    ; COM base-address table at 0040:0000
+                      db      0dbh
 
 logical_drive         db      0
 
@@ -2236,13 +2230,35 @@ ram_dph               db      0,0,0,0,0,0,0,0
         db      0,0,0,0
         dw      ram_alloc_map
 
-single_side_dpb       db      020h,0,3,7,0,09bh,0,03fh,0,0c0h,0,010h,0,1,0,0dbh
+single_side_dpb       dw      32                ; records per track
+                      db      3,7,0            ; block shift, block mask, extent mask
+                      dw      155,63            ; last block and directory entry
+                      db      0c0h,0           ; reserved directory blocks
+                      dw      16,1             ; checksum vector size and track offset
+                      db      0dbh
 
-double_side_dpb       db      020h,0,4,0fh,1,09dh,0,03fh,0,080h,0,010h,0,1,0,0dbh
+double_side_dpb       dw      32                ; records per track
+                      db      4,15,1            ; block shift, block mask, extent mask
+                      dw      157,63            ; last block and directory entry
+                      db      080h,0           ; reserved directory blocks
+                      dw      16,1             ; checksum vector size and track offset
+                      db      0dbh
 
-small_ram_dpb         db      020h,0,3,7,0,0,0,03fh,0,0c0h,0,0,0,0,0,0dbh
+small_ram_dpb         dw      32                ; records per track
+                      db      3,7,0            ; block shift, block mask, extent mask
+                      dw      0,63            ; last block and directory entry
+                      db      0c0h,0           ; reserved directory blocks
+                      dw      0,0             ; checksum vector size and track offset
+                      db      0dbh
 
-large_ram_dpb         db      020h,0,4,0fh,1,0,0,03fh,0,080h,0,0,0,0,0,0dbh
+large_ram_dpb         dw      32                ; records per track
+                      db      4,15,1            ; block shift, block mask, extent mask
+                      dw      0,63            ; last block and directory entry
+                      db      080h,0           ; reserved directory blocks
+                      dw      0,0             ; checksum vector size and track offset
+                      db      0dbh
+
+; 128-byte private stack used during startup and timer interrupts.
         db      0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
         db      0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
         db      0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
@@ -2704,7 +2720,7 @@ install_volume:
         mov     dx,di                             ; 3AFC
         mov     cx,.label_bad_count               ; 3AFE
         add     cx,cx                             ; 3B02
-        add     cx,27h                            ; 3B04
+        add     cx,volume_bad_list                            ; 3B04
         rep     movsb                             ; 3B07
         mov     ds:word ptr next_free_offset,di   ; 3B09
         mov     al,ds:byte ptr physical_drives    ; 3B0D
@@ -2716,7 +2732,7 @@ install_volume:
         mov     (offset volume_params)[si],dx     ; 3B1C
         inc     ds:byte ptr physical_drives       ; 3B20
         mov     si,dx                             ; 3B24
-        add     si,08h                            ; 3B26
+        add     si,volume_dpb                     ; 3B26
 
 allocate_disk_tables:
         push    bx                                ; 3B29
@@ -2834,41 +2850,27 @@ startup_messages      db      0dh,0ah,0ah,'Dr. Logo on t'
         db      0dh,0ah,0ah,0ah,'Hardware Sup'
         db      'ported :',0dh,0ah,0ah,0
 
-floppy_caption        db      '  Diskette Drive'
-        db      '(s) : ',0
+floppy_caption        db      '  Diskette Drive(s) : ',0
 
-hard_disk_caption     db      ' Hard Disk Drive'
-        db      '(s) : ',0
+hard_disk_caption     db      ' Hard Disk Drive(s) : ',0
 
-printer_caption       db      'Parallel Printer'
-        db      '(s) : ',0
+printer_caption       db      'Parallel Printer(s) : ',0
 
-serial_caption        db      '     Serial Port'
-        db      '(s) : ',0
+serial_caption        db      '     Serial Port(s) : ',0
 
-memory_caption        db      '        Memory ('
-        db      'Kb) : ',0
+memory_caption        db      '        Memory (Kb) : ',0
 
-ram_disk_caption      db      '        M:Disk ('
-        db      'Kb) : ',0
+ram_disk_caption      db      '        M:Disk (Kb) : ',0
 
-fidds_caption         db      '         FIDDS ('
-        db      'Kb) : ',0
+fidds_caption         db      '         FIDDS (Kb) : ',0
 
-initial_date_time     db      '06/16/83,00:00:0'
-        db      '0'
+initial_date_time     db      '06/16/83,00:00:00'
 
-bad_checksum_msg      db      0dh,0ah,'Hard Disk Labe'
-        db      'l Checksum Error'
-        db      0dh,0ah,0ah,0
+bad_checksum_msg      db      13,10,'Hard Disk Label Checksum Error',13,10,10,0
 
-large_volume_msg      db      0dh,0ah,'Hard Disk Part'
-        db      'ition is Too Big'
-        db      ' for CP/M-86',0dh,0ah,0ah,0
+large_volume_msg      db      13,10,'Hard Disk Partition is Too Big for CP/M-86',13,10,10,0
 
-fidds_error_msg       db      0dh,0ah,'FIDDS memory r'
-        db      'equest is too la'
-        db      'rge',0dh,0ah,0
+fidds_error_msg       db      13,10,'FIDDS memory request is too large',13,10,0
 
 probe_drive           db      0
 

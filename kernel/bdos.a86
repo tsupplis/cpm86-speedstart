@@ -1536,7 +1536,7 @@ check_linefeed:
         mov     byte ptr [bx],00h                 ; 145D
         ret                                       ; 1460
 
-increment_column:
+echo_caret_char:
         mov     al,cl                             ; 1461
         call    check_echo_char                   ; 1463
         jnc     console_output                    ; 1466
@@ -1647,7 +1647,7 @@ check_delete_key:
         mov     al,es:[bx]                        ; 1505
         dec     ch                                ; 1508
         dec     bx                                ; 150A
-        jmps    store_line_char                   ; 150B
+        jmps    echo_line_char                   ; 150B
 
 check_ctrl_e:
         cmp     al,05h                            ; 150D
@@ -1691,7 +1691,7 @@ check_ctrl_u:
 
 check_ctrl_r:
         cmp     al,12h                            ; 154A
-        jnz     remove_last_char                  ; 154C
+        jnz     append_line_char                  ; 154C
 
 retype_line:
         push    cx                                ; 154E
@@ -1709,7 +1709,7 @@ retype_chars:
         dec     ch                                ; 155E
         push    cx                                ; 1560
         push    bx                                ; 1561
-        call    increment_column                  ; 1562
+        call    echo_caret_char                  ; 1562
         pop     bx                                ; 1565
         pop     cx                                ; 1566
         jmps    retype_chars                      ; 1567
@@ -1730,16 +1730,16 @@ redraw_backspace:
 line_edit_done:
         jmps    line_continue                     ; 1581
 
-remove_last_char:
+append_line_char:
         inc     bx                                ; 1583
         mov     es:[bx],al                        ; 1584
         inc     ch                                ; 1587
 
-store_line_char:
+echo_line_char:
         push    cx                                ; 1589
         push    bx                                ; 158A
         mov     cl,al                             ; 158B
-        call    increment_column                  ; 158D
+        call    echo_caret_char                  ; 158D
         pop     bx                                ; 1590
         pop     cx                                ; 1591
         mov     al,es:[bx]                        ; 1592
