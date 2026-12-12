@@ -7,5 +7,5 @@
         cseg
         org     78bbh
 loading_message:
-        db      'Loading MBASIC-86... ',0
+        db      'Loading DR BASIC...  ',0
         end

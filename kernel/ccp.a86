@@ -36,7 +36,7 @@ hot_entry:
         jmp     command_resume                    ; 0006
 
 ; Max length, current length, command text, then the remainder of the
-; fixed command buffer. basccp.a86 changes only 0009h..0015h for BASIC.
+; fixed command buffer. basccp.a86 changes only 0009h..0012h for BASIC.
 ;-----------------------------------------------------------------------------
 ; DATA: startup command buffer and copyright (0009h-008Ah).
 ;-----------------------------------------------------------------------------

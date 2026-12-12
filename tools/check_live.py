@@ -1,4 +1,4 @@
-"""Boot SpeedStart BASIC and verify arithmetic plus disk SAVE/NEW/LOAD/RUN."""
+"""Boot SpeedStart BASIC and verify arithmetic plus disk SAVE/NEW/OLD/RUN."""
 import argparse
 from pathlib import Path
 import shutil
@@ -45,7 +45,7 @@ def run(rom):
 
         command('print 6*7')
         script.append('save "arithmetic.bin" bin b800:0000 fa0')
-        for text in ('10 print 12345+67890','save "proof"','new','load "proof"','run'):
+        for text in ('10 print 12345+67890','save "proof"','new','old "proof"','run'):
             command(text)
         script.extend(['save "loaded.bin" bin b800:0000 fa0','q'])
         result=subprocess.run(['pce-ibmpc','-c','cfg','-t','null','-g','cga'],cwd=folder,
@@ -54,18 +54,18 @@ def run(rom):
         if result.returncode or b'unknown key:' in result.stdout+result.stderr:
             raise RuntimeError((result.stdout+result.stderr).decode(errors='replace')[-2500:])
         frames={n:screen((folder/(n+'.bin')).read_bytes()) for n in ('start','arithmetic','loaded')}
-        if 'Microsoft BASIC Version 5.50B' not in frames['start']:
+        if not any(line.split() == ['Personal', 'Basic', 'Version', '1.2N'] for line in frames['start'].splitlines()):
             raise AssertionError('BASIC did not boot:\n'+frames['start'])
         if '42' not in [line.strip() for line in frames['arithmetic'].splitlines()]:
             raise AssertionError('arithmetic failed:\n'+frames['arithmetic'])
         if '80235' not in [line.strip() for line in frames['loaded'].splitlines()]:
-            raise AssertionError('SAVE/NEW/LOAD/RUN failed:\n'+frames['loaded'])
+            raise AssertionError('SAVE/NEW/OLD/RUN failed:\n'+frames['loaded'])
         fs=filesystem(padded(payloads(folder/'disk.imd')))
         spans=allocation(fs,'PROOF.BAS')
         saved=b''.join(fs[a:a+n] for a,n in spans)
         if not saved or all(x in (0,26,229) for x in saved):
             raise AssertionError('saved BASIC program is empty')
-    print('PASS: self-booting BASIC 5.50B; 6*7=42; disk SAVE/NEW/LOAD/RUN produces 80235')
+    print('PASS: self-booting Personal Basic 1.2N; 6*7=42; disk SAVE/NEW/OLD/RUN produces 80235')
 
 
 if __name__=='__main__':

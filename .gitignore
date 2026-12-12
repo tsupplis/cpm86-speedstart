@@ -6,7 +6,7 @@
 /kernel/*.str
 /stm-basic.img
 /stm-basic.imd
-/msbasic.stm
+/basic.stm
 __pycache__/
 .DS_Store
 .*.swp

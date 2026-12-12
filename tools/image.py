@@ -102,18 +102,18 @@ def add_file(fs, name, content, first_block, first_entry, protected=False):
 
 def build():
     kernel = (ROOT/'kernel/basic.str').read_bytes()
-    app = (BASE/'msbasic.cmd').read_bytes()
+    app = (BASE/'basic.cmd').read_bytes()
     if len(app) < 128 or app[0] != 1:
         raise ValueError('application must have CODE as its first CMD group')
     encoded = transform(app, [0xb4, 0xa5])
     if transform(encoded, [0xb4, 0xa5]) != app:
         raise ValueError('application encoding round trip failed')
-    write(ROOT/'msbasic.stm', encoded)
+    write(ROOT/'basic.stm', encoded)
     fs = bytearray(b'\xe5' * (320*512))
     block, entry = add_file(fs, 'SPEED.STR', kernel, 2, 0, protected=True)
     if (block, entry) != (18, 1):
         raise ValueError('fixed loader needs the 16K kernel in blocks 2..17')
-    add_file(fs, 'MBASIC86.STM', encoded, block, entry, protected=True)
+    add_file(fs, 'BASIC.STM', encoded, block, entry, protected=True)
     image = bytearray(b'\xe5' * (360*512))
     for c in range(40):
         image[c*9*512:(c*9+8)*512] = fs[c*8*512:(c+1)*8*512]
@@ -123,7 +123,7 @@ def build():
         raise ValueError('incorrect boot-sector sizes')
     write(ROOT/'stm-basic.img', image)
     # ImageDisk: fixed reproducible header; uncompressed 512-byte sectors.
-    imd = bytearray(b'IMD 1.18: SpeedStart MS BASIC\r\n\x1a')
+    imd = bytearray(b'IMD 1.18: SpeedStart Personal Basic\r\n\x1a')
     for c in range(40):
         sectors = 9 if c == 0 else 8
         imd.extend(bytes([5, c, 0, sectors, 2])) # 250 kbps MFM, head 0, size 512
@@ -133,7 +133,7 @@ def build():
             at = (c*9+s)*512
             imd.extend(image[at:at+512])
     write(ROOT/'stm-basic.imd', imd)
-    print('Built stm-basic.img and stm-basic.imd (SPEED.STR + MBASIC86.STM)')
+    print('Built stm-basic.img and stm-basic.imd (SPEED.STR + BASIC.STM)')
 
 
 if __name__ == '__main__':

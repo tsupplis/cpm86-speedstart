@@ -3,7 +3,7 @@ import hashlib
 from encode import ROOT, BASE, transform, assembled
 from image import payloads, padded, filesystem, allocation
 
-REFERENCES = {'boot-sector.bin': 'dc3aed33bd9297b143ed8ef4d70a0b4aa31807be0a138da185698ac8d561b487', 'msbasic.cmd': '9e9fa47af6d25b6d554e6d6eed60684b1a651333f8fa996468889fcfd5ad8e5b', 'speed.str': '777c5baf5f28fe777e3f57a397dac44fdd764fdf5598c21a6584e7c5c30de127', 'track0-sector9.bin': 'e88420334db238995376ef429fff1ebfdfb538d26d702f39f9e92f0704c50ff9'}
+REFERENCES = {'boot-sector.bin': 'dc3aed33bd9297b143ed8ef4d70a0b4aa31807be0a138da185698ac8d561b487', 'basic.cmd': 'c41f2ca68d18c630ef08613e5f4b9178df084878864e4d0d626580ca04279bc3', 'speed.str': '777c5baf5f28fe777e3f57a397dac44fdd764fdf5598c21a6584e7c5c30de127', 'track0-sector9.bin': 'e88420334db238995376ef429fff1ebfdfb538d26d702f39f9e92f0704c50ff9'}
 
 
 def check():
@@ -17,12 +17,12 @@ def check():
                              ('bios', 0x2500, 0x3f80)]:
         assert assembled(k/(name+'.h86'), start, end) == reference[128+start:128+end]
     decoded = bytearray(reference)
-    decoded[128+9:128+0x16] = b'\x7f\x0aA:MBASIC86\0'
+    decoded[128+9:128+0x13] = b'\x7f\x07A:BASIC\0'
     encoded = (k/'basic.str').read_bytes()
     assert (k/'basic.dec').read_bytes() == decoded
     assert transform(encoded, [255]) == decoded
-    app = (BASE/'msbasic.cmd').read_bytes()
-    stm = (ROOT/'msbasic.stm').read_bytes()
+    app = (BASE/'basic.cmd').read_bytes()
+    stm = (ROOT/'basic.stm').read_bytes()
     assert transform(stm, [0xb4, 0xa5]) == app
     assert stm[:128] == app[:128]
     code_end = 128 + int.from_bytes(app[1:3], 'little')*16
@@ -34,11 +34,11 @@ def check():
     boot = bytearray((BASE/'boot-sector.bin').read_bytes())
     boot[0x40:0x66] = b'This is a SpeedStart BASIC data disk. '
     loader = bytearray((BASE/'track0-sector9.bin').read_bytes())
-    loader[0xbb:0xd1] = b'Loading MBASIC-86... \0'
+    loader[0xbb:0xd1] = b'Loading DR BASIC...  \0'
     assert image[:512] == boot == (k/'basic-boot.bin').read_bytes()
     assert image[4096:4608] == loader == (k/'basic-loader.bin').read_bytes()
     fs = filesystem(image)
-    expected = [('SPEED.STR', encoded), ('MBASIC86.STM', stm)]
+    expected = [('SPEED.STR', encoded), ('BASIC.STM', stm)]
     for name, data in expected:
         extracted = b''.join(fs[a:a+n] for a,n in allocation(fs, name))
         assert extracted == data + b'\x1a'*((-len(data)) % 128), name
@@ -51,7 +51,7 @@ def check():
         assert entry[0] == 0
         assert entry[9] & 128 and entry[10] & 128
         names.add(bytes(v & 127 for v in entry[1:12]))
-    assert names == {b'SPEED   STR', b'MBASIC86STM'}
+    assert names == {b'SPEED   STR', b'BASIC   STM'}
     assert fs[512:4096] == b'\xe5'*(4096-512)
     print('PASS: original hashes; complete assembled kernel and boot sectors')
     print('PASS: only the three intended BASIC overlays; CMD encoding round trips')

@@ -4,7 +4,7 @@
 
 Recovered from a **1983 IBM PC DR Logo demo**, the SpeedStart boot code and
 kernel are rebuilt from complete ASM86 disassemblies to boot the supplied
-Microsoft BASIC 5.50A directly on an IBM PC/XT.
+Digital Research Personal Basic 1.2N directly on an IBM PC/XT.
 No sibling project or original disk image is needed.
 
 This project is **just for historical enjoyment**. For a practical, usable
@@ -16,7 +16,7 @@ CP/M-86 system or its multitasking descendants, visit:
 | [ccpm86-kernel](https://github.com/tsupplis/ccpm86-kernel) | Concurrent CP/M-86 |
 | [cdos41-kernel](https://github.com/tsupplis/cdos41-kernel) | Concurrent DOS 4.1 |
 
-![SpeedStart CP/M-86 running Microsoft BASIC](images/speedstart.png)
+![SpeedStart CP/M-86 running Digital Research Personal Basic](images/speedstart.png)
 
 ## Why, history, curiosities
 
@@ -40,22 +40,24 @@ These are the principal functional differences, not an exhaustive binary diff.
 | Part | Normal CP/M-86 | This SpeedStart version |
 |---|---|---|
 | Boot | Loads `CPM.SYS` | Extra-sector loader reads contiguous `SPEED.STR` at a fixed disk position and decodes it |
-| CCP | Command shell; loads `.CMD` programs | Preloaded `A:LOGO` command, changed here to `A:MBASIC86`; searches for `.STM` |
+| CCP | Command shell; loads `.CMD` programs | Preloaded `A:LOGO` command, changed here to `A:BASIC`; searches for `.STM` |
 | BDOS | Console, file and memory services; ordinary CMD loading | Same service model; program loader additionally XORs the **first group** with `A5B4h` |
 | BIOS | IBM PC hardware services and system initialization | Same jump-vector interface; its own Logo-era initialization, messages and disk configuration |
 | Packaging | General-purpose operating-system disk | Application-first disk; kernel CODE is complemented on disk |
 
-The familiar CCP / BDOS / BIOS split remains. BASIC's successful disk
-SAVE/LOAD test demonstrates that CP/M file services still operate underneath.
+At the Personal Basic `Ok` prompt, use `SAVE "PROOF"` to write the current
+program to `PROOF.BAS`. Use `NEW` to clear it, then `OLD "PROOF"` and `RUN`
+to retrieve and execute the saved program.
 
 ## Build and run
 
-Needs `make`, Python 3 and `cpm86_asm86`; checks also need PCE's `psi`.
+The build uses `make`, Python 3, and `cpm86_asm86`. Image checks use
+PCE's `psi`, and the live test uses `pce-ibmpc`.
 
 ```sh
-make                 # stm-basic.imd, stm-basic.img, msbasic.stm
+make                 # stm-basic.imd, stm-basic.img, basic.stm
 make check           # original byte identity, encoding and disk layout
-make check-live      # PCE: boot, 6*7=42, SAVE/NEW/LOAD/RUN=80235
+make check-live      # PCE: boot, 6*7=42, SAVE/NEW/OLD/RUN=80235
 ./stm                # interactive PCE, private retained disk copy
 make clean           # remove generated outputs
 ```
@@ -70,7 +72,7 @@ To override it, use `PCE_ROM_DIR=/path/to/roms ./stm` or
 
 | Location | Contents |
 |---|---|
-| `base/` | Original boot sectors, `speed.str`, supplied `msbasic.cmd`; no `.stm` or disk images |
+| `base/` | Original boot sectors, `speed.str`, supplied `basic.cmd`; no `.stm` or disk images |
 | `kernel/` | Complete boot, loader, header, CCP, BDOS and BIOS sources; BASIC overlays; Makefile |
 | `tools/` | Python assembly joining, encoding, image creation and checks |
 | Root | Top Makefile, generated images, `stm` / `stm.cfg`, README and licences |
@@ -88,7 +90,7 @@ no opaque kernel binary regions are copied into the build.
 | Track 0, sector 9 | Extra loader → `0000:7800` |
 | Track 1, sectors 1–4 | 2 KB directory; `SPEED.STR` must be first |
 | Allocation blocks 2–17 | Contiguous 16 KB kernel; moving it breaks booting |
-| Blocks 18–52 | `MBASIC86.STM`; 103 KB remains free |
+| Blocks 18–72 | `BASIC.STM`; 83 KiB remains free |
 
 `tools/image.py` creates the filesystem and both images. IMD preserves all
 321 physical sectors. Raw IMG is 184,320 bytes: nine slots per track, including
@@ -102,10 +104,10 @@ own inverse; the 128-byte CMD header and non-CODE groups remain unchanged.
 | File | CODE encoding | Guest decoder |
 |---|---|---|
 | `SPEED.STR` | Byte XOR `FFh` | `kernel/loader.a86`: `complement_kernel` |
-| `MBASIC86.STM` | Word XOR `A5B4h` (bytes `B4h,A5h`) | `kernel/bdos.a86`: `copy_paragraph` / `copy_word` |
+| `BASIC.STM` | Word XOR `A5B4h` (bytes `B4h,A5h`) | `kernel/bdos.a86`: `copy_paragraph` / `copy_word` |
 
 The guest decodes descriptor zero: applications must have **CODE first**.
-Example: `python3 tools/encode.py application base/msbasic.cmd /tmp/basic.stm`.
+Example: `python3 tools/encode.py application base/basic.cmd /tmp/basic.stm`.
 
 | Module | CODE offsets, end exclusive | Notable location |
 |---|---|---|
@@ -136,7 +138,6 @@ and ROM rights are separate.
 | [cpm86-cmdtools](https://github.com/tsupplis/cpm86-cmdtools) | CP/M-86 `.cmd` file manipulation tools |
 | [cpm86-ports](https://github.com/tsupplis/cpm86-ports)       | CP/M-86 application ports in C and assembler |
 | [cpm86-vi](https://github.com/tsupplis/cpm86-vi)             | STevie vi port for CP/M-86 and PC-DOS |
-| [cpm86-msbasic](https://github.com/tsupplis/cpm86-msbasic)   | A recreaction of msbasic-86 for CP/M-86 and PC-DOS 1.1 from gwbasic sources |
 | [cpm86-menu](https://github.com/tsupplis/cpm86-menu)   | A submit replacement and a menu system for submit orchestration for CP/M-86 1.1 |
 | [cpm86-make](https://github.com/tsupplis/cpm86-make)   | A simple submit based make tool for CP/M-86 |
 | [pcdos11-hacking](https://github.com/tsupplis/pcdos11-hacking) | PC-DOS 1.1 distribution, tools and notes |

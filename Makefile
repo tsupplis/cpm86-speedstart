@@ -22,4 +22,4 @@ run: all
 
 clean:
 	$(MAKE) -C kernel clean
-	rm -f stm-basic.img stm-basic.imd msbasic.stm
+	rm -f stm-basic.img stm-basic.imd basic.stm

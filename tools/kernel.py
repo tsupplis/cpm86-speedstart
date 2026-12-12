@@ -22,7 +22,7 @@ def build():
     write(K/'loader.bin', loader)
     write(K/'speed.dec', decoded)
     write(K/'speed.str', transform(decoded, [255]))
-    basic = header + overlay(code, 'basccp', 0, 9, 0x16)
+    basic = header + overlay(code, 'basccp', 0, 9, 0x13)
     write(K/'basic.dec', basic)
     write(K/'basic.str', transform(basic, [255]))
     write(K/'basic-boot.bin', overlay(boot, 'basboot', 0x7c00, 0x7c40, 0x7c66))
