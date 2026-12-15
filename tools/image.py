@@ -114,6 +114,13 @@ def build():
     if (block, entry) != (18, 1):
         raise ValueError('fixed loader needs the 16K kernel in blocks 2..17')
     add_file(fs, 'BASIC.STM', encoded, block, entry, protected=True)
+    image = disk_image(fs)
+    write(ROOT/'stm-basic.img', image)
+    write(ROOT/'stm-basic.imd', imagedisk(image))
+    print('Built stm-basic.img and stm-basic.imd (SPEED.STR + BASIC.STM)')
+
+
+def disk_image(fs):
     image = bytearray(b'\xe5' * (360*512))
     for c in range(40):
         image[c*9*512:(c*9+8)*512] = fs[c*8*512:(c+1)*8*512]
@@ -121,7 +128,10 @@ def build():
     image[4096:4608] = (ROOT/'kernel/basic-loader.bin').read_bytes()
     if len(image) != 184320:
         raise ValueError('incorrect boot-sector sizes')
-    write(ROOT/'stm-basic.img', image)
+    return image
+
+
+def imagedisk(image):
     # ImageDisk: fixed reproducible header; uncompressed 512-byte sectors.
     imd = bytearray(b'IMD 1.18: SpeedStart Personal Basic\r\n\x1a')
     for c in range(40):
@@ -132,8 +142,7 @@ def build():
             imd.append(1) # normal, uncompressed sector
             at = (c*9+s)*512
             imd.extend(image[at:at+512])
-    write(ROOT/'stm-basic.imd', imd)
-    print('Built stm-basic.img and stm-basic.imd (SPEED.STR + BASIC.STM)')
+    return imd
 
 
 if __name__ == '__main__':

@@ -24,7 +24,7 @@ CP/M-86 system or its multitasking descendants, visit:
 |---|---|
 | Original purpose | SpeedStart packaged CP/M-86 with an application so the disk could boot straight into it. |
 | This reference | The supplied 1983 IBM PC DR Logo demo: `SPEED.STR` kernel and `LOGO.STM` application. |
-| This project | Recover a reproducible system from source and reuse it for BASIC. Only the startup command and two boot messages change. |
+| This project | Rebuild the original from source and apply separate, fixed-address corrections to the BASIC disk. |
 | Hidden loader | Track **0, sector 9** holds a second boot stage, outside the normal eight-sector CP/M filesystem. An ordinary 160 KB copy misses it. |
 | Disguised executables | `.STR` and `.STM` retain CMD headers but XOR their code. This is reversible obfuscation. |
 | Odd decoder | The boot loader complements **24 KB of memory**, although the stored kernel CODE is only 16,256 bytes. |
@@ -57,7 +57,7 @@ PCE's `psi`, and the live test uses `pce-ibmpc`.
 ```sh
 make                 # stm-basic.imd, stm-basic.img, basic.stm
 make check           # original byte identity, encoding and disk layout
-make check-live      # PCE: boot, 6*7=42, SAVE/NEW/OLD/RUN=80235
+make check-live      # PCE kernel regressions and Personal Basic SAVE/NEW/OLD/RUN
 ./stm                # interactive PCE, private retained disk copy
 make clean           # remove generated outputs
 ```
@@ -115,9 +115,33 @@ Example: `python3 tools/encode.py application base/basic.cmd /tmp/basic.stm`.
 | BDOS | `0A00h–2500h` | INT E0h entry `0B06h`; STM decoder `0E8Eh` |
 | BIOS | `2500h–3F80h` | Vectors `2500h`; cold initialization `3757h` |
 
-CODE loads at segment `0051h`. `kernel/speed.*` preserves the original;
-`kernel/basic.*` applies `basccp.a86`. `basboot.a86` and `basload.a86` replace
-only boot messages. The loader remains tied to this disk geometry.
+CODE loads at segment `0051h`. The reference build in `kernel/speed.*` preserves
+the original. The BASIC disk uses `kernel/basic.str` as its 16 KiB `SPEED.STR`.
+The two boot message overlays remain in `basboot.a86` and `basload.a86`.
+
+### BASIC kernel corrections
+
+The following problems were present in the recovered Digital Research code.
+The BASIC overlays leave the entry points, service tables, configuration
+pointers and disk allocation in place.
+
+| Overlay | Changes |
+|---|---|
+| [basccp.a86](kernel/basccp.a86) | Starts BASIC. Rejects blank rename targets, keeps a successful drive selection and returns to the previous drive after a bad command or failed selection. |
+| [basbdos.a86](kernel/basbdos.a86) | Preserves newer allocations when releasing an older block. Stops on cleanup failure. Checks disk protection before changing attributes. Passes full and selective resets to the BIOS. |
+| [basbios.a86](kernel/basbios.a86) | Discards a reset floppy's cached track before relogin. Preserves pending writes on other drives. Clears the dirty flag after a successful flush, before a replacement read can fail. |
+
+The private reset entry at `0051:3069` takes the mask of drives to keep in AX.
+It uses the free space before the device assignments. No public vector was added.
+[The static checks](tools/check.py) restrict the assembled overlays to their
+listed CODE ranges and compare every other byte with the original.
+
+`make check-live` first runs [a diagnostic STM](tools/probe.a86) in place of
+BASIC on temporary two-drive media. [The PCE test](tools/check_kernel.py)
+waits for guest prompts, exchanges floppies and compares all sectors on five
+disk images. It reaches the CCP through an empty BDOS CHAIN. A separate boot
+runs the supplied Personal Basic 1.2N on a copy of the normal one-drive image.
+The diagnostic program is never placed on the distributed disk.
 
 Original Digital Research licence files are retained; third-party application
 and ROM rights are separate.

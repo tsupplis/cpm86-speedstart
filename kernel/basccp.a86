@@ -1,15 +1,71 @@
-;-----------------------------------------------------------------------------
-; BASCCP.A86 - SpeedStart BASIC startup command, fixed CCP command-buffer data.
-; Apply to the decoded source-built kernel before complementing CODE for disk.
-; No instruction or module moves. Maximum command length remains 127; the
-; initial seven-character command names BASIC.STM through the existing CCP.
-;-----------------------------------------------------------------------------
+; BASCCP.A86 - startup command and fixed-address CCP fixes for BASIC.
+current_drive    equ    0939h
+select_drive_arg equ    0931h
+first_name       equ    0828h           ; work_fcb + 1
 
-;-----------------------------------------------------------------------------
-; DATA ONLY: startup-buffer overlay; no instructions.
-;-----------------------------------------------------------------------------
         cseg
         org     0009h
 startup_command:
         db      127,7,'A:BASIC',0
+
+        org     00cah
+bios_select_disk:
+        org     00dah
+select_disk:
+        org     013bh
+; A failed disk command must not be replayed as a startup command.
+        jmp     failed_command
+
+        org     0314h
+command_resume:
+        org     0353h
+command_prompt:
+        org     03b5h
+command_error:
+        org     03d6h
+; CL after printing '?' is not the cold-start user/drive argument.
+        jmp     failed_command
+
+        org     043bh
+select_target:
+        org     05d3h
+        call    select_rename_target
+
+        org     063ah
+reject_command:
+        org     0653h
+; Keep the old drive until both BIOS validation and BDOS login succeed.
+; AL is 1..16 here. DEC AX leaves AH unchanged and saves one byte.
+        dec     ax
+        push    ax
+        mov     word ptr .select_drive_arg,ax
+        call    bios_select_disk
+        pop     ax
+        or      bx,bx
+        jz      reject_command
+        push    ax
+        call    select_disk
+        pop     ax
+        mov     byte ptr .current_drive,al
+
+; A completed built-in has already selected or restored its drive.
+; Re-entering cold start here treats the parser's zero CL as drive A.
+        org     074bh
+        jmp     command_prompt
+
+; Unused space between the far program pointer and the STM extension.
+; command_resume resets SP and restores the saved user and drive.
+        org     0755h
+failed_command:
+        mov     byte ptr .000ah,0
+        jmp     command_resume
+
+; Wildcards have already been rejected. Never search for or install
+; a destination with a blank base name, even if an extension was given.
+select_rename_target:
+        cmp     byte ptr .first_name,' '
+        jnz     named_target
+        jmp     command_error
+named_target:
+        jmp     select_target
         end

@@ -1,0 +1,244 @@
+; Disposable single-group STM for check_kernel.py. All disk operations
+; use the installed BDOS and BIOS. Tracks 36 to 38 are free on the test disks.
+        cseg
+        org     100h
+        push    cs
+        pop     ds
+
+; Release an older, smaller block, then the newer one. Repeat in reverse
+; size order and request cleanup of the remaining ordinary allocations.
+        call    allocate_pair
+        mov     dx,offset newer
+        mov     cl,57
+        call    memory
+        mov     word ptr older+2,32
+        mov     word ptr newer+2,16
+        call    allocate_pair
+        mov     dx,offset cleanup
+        mov     cl,57
+        call    memory
+        mov     dx,offset mem_ok
+        call    print
+
+; File protection is mutable on a writable disk. Disk protection takes
+; precedence, and must return the SpeedStart disk R/O status in AX and BX.
+        call    attributes
+        cmp     al,0ffh
+        jz      attr_fail
+        mov     byte ptr fcb+9,'T'
+        call    attributes
+        cmp     al,0ffh
+        jz      attr_fail
+        mov     cl,28
+        int     0e0h
+        mov     cl,29
+        int     0e0h
+        test    al,1
+        jz      attr_fail
+        mov     byte ptr fcb+9,0d4h
+        call    attributes
+        cmp     ax,02ffh
+        jnz     attr_fail
+        cmp     bx,ax
+        jz      attr_done
+attr_fail:
+        mov     dx,offset attr_error
+        jmp     failed
+attr_done:
+        mov     dx,offset attr_ok
+        call    print
+        call    reset_all
+
+; Reading side 1 of a single-sided disk fails after flushing track 38.
+; Inspect the invalid key before a retry can hide a stale dirty flag.
+        mov     dl,0
+        call    dirty
+        mov     dx,offset missing
+        call    bios
+        mov     dx,offset read
+        call    bios
+        or      al,al
+        jz      cache_fail
+        mov     ax,51h
+        mov     es,ax
+        cmp     es:byte ptr .35e2h,0ffh
+        jnz     cache_fail
+        cmp     es:byte ptr .35e5h,0
+        jnz     cache_fail
+        mov     dx,offset track
+        call    bios
+        mov     dx,offset read
+        call    bios
+        or      al,al
+        jz      cache_done
+cache_fail:
+        mov     dx,offset cache_error
+        jmp     failed
+cache_done:
+        mov     dx,offset cache_ok
+        call    print
+
+; Synchronize each disk exchange with the host at a blocking console read.
+        mov     word ptr track+1,37
+        mov     dl,0
+        call    dirty
+        mov     dx,offset swap_a
+        call    wait_disk
+        call    reset_all
+        mov     dl,1
+        call    dirty
+        mov     dx,offset swap_b
+        call    wait_disk
+        call    reset_all
+; Keep the discarded record separate from the deliberate B write below.
+; Otherwise an erroneous flush onto the replacement would be overwritten.
+        mov     word ptr track+1,36
+        mov     dl,1
+        call    dirty
+        mov     dx,offset swap_sel
+        call    wait_disk
+        mov     dx,2
+        call    reset_mask
+
+; Reset only A while B has a pending write. It must reach B on eviction.
+        mov     word ptr track+1,37
+        mov     dl,1
+        call    dirty
+        mov     dx,1
+        call    reset_mask
+        mov     dx,offset complete
+        call    print
+; An empty CHAIN reaches the actual shell without changing cold startup.
+        mov     dx,offset blank
+        mov     cl,26
+        int     0e0h
+        mov     cl,47
+        int     0e0h
+
+allocate_pair:
+        mov     cl,55
+        mov     dx,offset older
+        call    memory
+        mov     cl,55
+        mov     dx,offset newer
+        call    memory
+        mov     cl,57
+        mov     dx,offset older
+memory:
+        int     0e0h
+        or      ax,bx
+        jz      memory_done
+        mov     dx,offset mem_error
+failed:
+        call    print
+stopped:
+        jmps    stopped
+memory_done:
+        ret
+attributes:
+        mov     cl,30
+        mov     dx,offset fcb
+        int     0e0h
+        ret
+wait_disk:
+        call    print
+        mov     cl,1
+        int     0e0h
+        ret
+reset_all:
+        mov     cl,13
+        int     0e0h
+        jmps    check_io
+reset_mask:
+        mov     cl,37
+        int     0e0h
+        mov     dl,0
+        call    select_drive
+        mov     cl,17
+        mov     dx,offset fcb
+        int     0e0h
+        cmp     al,0ffh
+        jz      io_error
+        ret
+select_drive:
+        mov     cl,14
+        int     0e0h
+check_io:
+        or      ax,ax
+        jnz     io_error
+        ret
+dirty:
+        call    select_drive
+        mov     word ptr dma_seg+1,ds
+        mov     dx,offset dma_seg
+        call    bios
+        mov     dx,offset dma_off
+        call    bios
+        mov     dx,offset sector
+        call    bios
+        mov     dx,offset track
+        call    bios
+        mov     dx,offset write
+        call    bios
+        or      al,al
+        jnz     io_error
+        mov     ax,51h
+        mov     es,ax
+        cmp     es:byte ptr .35e5h,0ffh
+        jnz     io_error
+        ret
+io_error:
+        mov     dx,offset disk_error
+        jmp     failed
+bios:
+        mov     cl,50
+        int     0e0h
+        ret
+print:
+        mov     cl,9
+        int     0e0h
+        ret
+older   dw      0,16
+        db      0
+newer   dw      0,32
+        db      0
+cleanup dw      0,0
+        db      0ffh
+fcb     db      0,'CHECK   ',0d4h,'XT',0,0,0,0
+        db      0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+blank   db      0
+dma_seg db      17
+        dw      0,0
+dma_off db      12
+        dw      offset marker,0
+sector  db      11
+        dw      0,0
+track   db      10
+        dw      38,0
+missing db      10
+        dw      40,0
+write   db      14
+        dw      0,0
+read    db      13
+        dw      0,0
+mem_error db    'MEM FAIL$'
+attr_error db   'ATTR FAIL$'
+cache_error db  'CACHE FAIL$'
+disk_error db   'DISK FAIL$'
+mem_ok  db      'MEM OK',13,10,'$'
+attr_ok db      'ATTR OK',13,10,'$'
+cache_ok db     'CACHE OK',13,10,'$'
+swap_a  db      'SWAP A',13,10,'$'
+swap_b  db      'SWAP B',13,10,'$'
+swap_sel db     'SWAP SELECTIVE',13,10,'$'
+complete db     'RESET OK',13,10,'$'
+marker  db      'TEST RECORD'
+        db      0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+        db      0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+        db      0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+        db      0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+        db      0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+        db      0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+        db      0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+        db      0,0,0,0,0
+        end

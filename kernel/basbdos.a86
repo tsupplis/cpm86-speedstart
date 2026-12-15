@@ -1,0 +1,105 @@
+; BASBDOS.A86 - fixed-address service corrections for the BASIC image.
+; The original bdos.a86 supplies every unmodified instruction and table.
+process_depth   equ     02393h          ; just beyond the eight used MCBs
+current_mcb     equ     02394h
+readonly_drives equ     022e8h
+logged_drives   equ     022eah
+active_disk     equ     024a4h
+boot_drive      equ     024b7h
+mcb_extra       equ     4
+
+        cseg
+; Both nested exit paths must release the program itself only after its
+; ordinary blocks are gone. BX then points to its five-byte program MCB.
+        org     00a40h
+        call    free_current_area
+        jc      abort_done
+        call    free_mem_block
+        jnz     abort_done
+        dec     byte ptr .process_depth
+abort_done:
+
+; The original 0A75h..0A7Fh gap sits just before the dispatch table.
+        org     00a75h
+checked_attributes:
+        call    check_disk_readonly
+        jmp     set_attributes
+
+        org     00f51h
+        call    free_current_area
+        jc      warm_restart
+        call    free_mem_block
+        jnz     warm_restart
+        dec     byte ptr .process_depth
+warm_restart:
+
+; Match the successful XOR AL,AL at 103Bh with an explicit ZF=0 on error.
+        org     0103fh
+        or      al,0ffh
+        org     01045h
+free_mem_block:
+
+; Function 57, FFh. Return the service status directly. The block at BX
+; on normal exit is a program marker, never a region-count output buffer.
+        org     01061h
+        jmp     free_current_area
+        nop
+        nop
+
+; Removing a whole block shifts each newer five-byte entry exactly once.
+; Only the first comparison may shorten a partially released block.
+        org     01125h
+shift_used_block:
+        org     01139h
+        loop    shift_used_block
+
+; CF clear at either stopping point (equal end pointer or unsigned flag
+; above zero). A failed release must not retry the same unmodified MCB.
+        org     01147h
+free_current_area:
+        mov     bx,word ptr .current_mcb
+        cmp     bx,process_depth
+        jz      free_current_done
+        cmp     byte ptr mcb_extra[bx],0
+        jnz     free_current_done
+        call    free_mem_block
+        jz      free_current_area
+        stc
+free_current_done:
+        ret
+
+        org     017f3h
+check_disk_readonly:
+        org     01b3bh
+set_attributes:
+        org     01f84h
+select_drive:
+
+; Function 13 (also Ctrl-C) resets all disks before logging the boot
+; drive back in. AX is the mask of drives to keep, zero in this case.
+        org     02021h
+        xor     ax,ax
+        mov     word ptr .readonly_drives,ax
+        mov     word ptr .logged_drives,ax
+        call    reset_floppies
+        mov     al,byte ptr .boot_drive
+        mov     byte ptr .active_disk,al
+        nop
+        jmp     select_drive
+
+        org     02146h
+; enter_sequential has selected the FCB drive. Check its protection
+; before touching the directory, even when clearing a file's R/O bit.
+        call    checked_attributes
+
+; Function 37 has already complemented the supplied drive mask in AX.
+; Notify the BIOS now, before another drive can evict the old track.
+        org     02187h
+        and     word ptr .logged_drives,ax
+        and     word ptr .readonly_drives,ax
+        jmp     reset_floppies
+
+; Private near entry supplied by basbios.a86 in the same CODE segment.
+        org     03069h
+reset_floppies:
+        end

@@ -1,0 +1,79 @@
+; BASBIOS.A86 - fixed-address floppy cache corrections for the BASIC image.
+; All addresses refer to the recovered bios.a86 in segment 0051h.
+logical_drive   equ     035d0h
+cached_drive    equ     035e2h
+cached_track    equ     035e3h
+cache_dirty     equ     035e5h
+mapped_track    equ     0361bh
+rom_drives      equ     03627h
+single_side_dpb equ     03697h
+double_side_dpb equ     036a7h
+side_flag       equ     03757h+01ffh
+dph_dpb         equ     0ah
+
+        cseg
+        org     02b3ah
+replace_track:
+        org     02b46h
+fill_track:
+; A failed flush returns before this point. A failed fetch invalidates
+; cached_drive, so the already flushed buffer must also be clean.
+        mov     byte ptr .cache_dirty,0
+        call    fetch_track
+        jc      cache_done
+        mov     ax,word ptr .mapped_track
+        mov     word ptr .cached_track,ax
+        mov     al,byte ptr .logical_drive
+        mov     byte ptr .cached_drive,al
+        sub     ax,ax
+cache_done:
+        org     02bebh
+fetch_track:
+
+        org     02c16h
+probe_floppy:
+; SELDSK with DL bit 0 clear is a fresh login. Always read track zero.
+; Only a different drive can still own a write that should be flushed.
+; Use the physical track directly, leaving the caller's logical track alone.
+        xor     ax,ax
+        mov     word ptr .mapped_track,ax
+        mov     al,byte ptr .logical_drive
+        cmp     al,byte ptr .cached_drive
+        jz      new_medium
+        call    replace_track
+        jmps    probe_result
+new_medium:
+        call    fill_track
+probe_result:
+        jnc     choose_dpb
+        xor     bx,bx
+        ret
+choose_dpb:
+        mov     ax,single_side_dpb
+        cmp     byte ptr .side_flag,1
+        jnz     store_dpb
+        mov     ax,double_side_dpb
+store_dpb:
+        mov     dph_dpb[bx],ax
+        ret
+
+; Private reset notification in the unused 3069h..30AFh resident gap.
+; AX has one bit per drive to retain. The cache holds physical drives
+; only. Ignore invalid keys and hard disks (ROM drive bit 7).
+        org     03069h
+reset_floppies:
+        mov     cl,byte ptr .cached_drive
+        cmp     cl,4
+        jnc     reset_done
+        ror     ax,cl
+        test    al,1
+        jnz     reset_done
+        mov     bl,cl
+        xor     bh,bh
+        test    byte ptr rom_drives[bx],80h
+        jnz     reset_done
+        mov     byte ptr .cache_dirty,0
+        mov     byte ptr .cached_drive,0ffh
+reset_done:
+        ret
+        end
